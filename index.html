@@ -1254,6 +1254,8 @@ async function gistCreate(token, payload) {
 
 function RVUTracker() {
   const [loaded, setLoaded] = useState(false);
+  const [editingNote, setEditingNote] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(null);
   const [saveError, setSaveError] = useState(false);
   const [entries, setEntries] = useState([]);
   const [settings, setSettings] = useState(DEFAULTS);
@@ -1466,6 +1468,10 @@ function RVUTracker() {
     ...payload
   }]);
   const removeEntry = id => setEntries(prev => prev.filter(e => e.id !== id));
+  const updateEntryNote = (id, note) => setEntries(prev => prev.map(e => e.id === id ? {
+    ...e,
+    note
+  } : e));
   const exportCSV = () => {
     const rows = [["date", "code", "description", "unit_rvu", "quantity", "total_rvu", "note"]];
     [...entries].sort((a, b) => a.date < b.date ? -1 : 1).forEach(e => rows.push([e.date, e.code, `"${e.desc.replace(/"/g, "''")}"`, e.rvu, e.qty, (e.rvu * e.qty).toFixed(3), `"${(e.note || "").replace(/"/g, "''")}"`]));
@@ -1602,15 +1608,41 @@ function RVUTracker() {
       className: "mono code"
     }, e.code), /*#__PURE__*/React.createElement("span", {
       className: "row-desc"
-    }, e.desc, e.note ? /*#__PURE__*/React.createElement("em", {
-      className: "note"
-    }, " — ", e.note) : null), /*#__PURE__*/React.createElement("span", {
+    }, e.desc, editingNote === e.id ? /*#__PURE__*/React.createElement("input", {
+      autoFocus: true,
+      className: "note-input",
+      defaultValue: e.note || "",
+      placeholder: "Add a note…",
+      onBlur: ev => {
+        updateEntryNote(e.id, ev.target.value.trim());
+        setEditingNote(null);
+      },
+      onKeyDown: ev => {
+        if (ev.key === "Enter") ev.target.blur();
+        if (ev.key === "Escape") setEditingNote(null);
+      },
+      onClick: ev => ev.stopPropagation()
+    }) : /*#__PURE__*/React.createElement("em", {
+      className: "note",
+      onClick: () => setEditingNote(e.id)
+    }, e.note ? ` — ${e.note}` : " + note")), /*#__PURE__*/React.createElement("span", {
       className: "mono row-qty"
     }, "×", e.qty), /*#__PURE__*/React.createElement("span", {
       className: "mono row-rvu"
-    }, (e.rvu * e.qty).toFixed(2)), /*#__PURE__*/React.createElement("button", {
+    }, (e.rvu * e.qty).toFixed(2)), confirmDelete === e.id ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("button", {
+      className: "del confirm",
+      onClick: () => {
+        removeEntry(e.id);
+        setConfirmDelete(null);
+      },
+      "aria-label": `Confirm remove ${e.code}`
+    }, "Delete"), /*#__PURE__*/React.createElement("button", {
+      className: "del cancel",
+      onClick: () => setConfirmDelete(null),
+      "aria-label": "Cancel"
+    }, "Cancel")) : /*#__PURE__*/React.createElement("button", {
       className: "del",
-      onClick: () => removeEntry(e.id),
+      onClick: () => setConfirmDelete(e.id),
       "aria-label": `Remove ${e.code}`
     }, "×"))));
   })), /*#__PURE__*/React.createElement("footer", {
@@ -2119,10 +2151,14 @@ input[type=date]{font-family:var(--mono); font-size:14px}
   border-bottom:1px solid rgba(42,46,49,.5)}
 .row:last-child{border-bottom:none}
 .row-desc{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-.note{color:var(--ink2); font-style:italic}
+.note{color:var(--ink2); font-style:italic; cursor:pointer}
+.note:hover{text-decoration:underline}
+.note-input{font-size:12.5px; font-style:italic; border:1px solid var(--line); border-radius:6px; padding:2px 6px; background:var(--panel); color:var(--ink); width:160px}
 .row-qty{color:var(--ink2); font-size:11px; text-align:right}
 .row-rvu{text-align:right; font-weight:600}
 .del{background:none; border:none; color:#4A5155; font-size:20px; line-height:1; padding:6px; min-width:32px; min-height:32px; border-radius:8px}
+.del.confirm{font-size:11.5px; font-weight:600; color:#E5484D; border:1px solid #E5484D; padding:5px 8px; min-width:0}
+.del.cancel{font-size:11.5px; color:var(--ink2); border:1px solid var(--line); padding:5px 8px; min-width:0}
 .del:active{background:var(--raise); color:var(--clay)}
 
 /* settings */
